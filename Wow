@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ahnaf Mantap Bird - Official Game</title>
+    <style>
+        body { margin: 0; padding: 0; display: flex; justify-content: center; align-items: center; height: 100vh; background: #222; font-family: 'Courier New', Courier, monospace; color: white; overflow: hidden; }
+        canvas { border: 5px solid #fff; border-radius: 10px; box-shadow: 0 0 30px rgba(0,0,0,0.7); background: #70c5ce; max-width: 100%; max-height: 100vh; }
+        #ui-layer { position: absolute; text-align: center; pointer-events: none; width: 100%; }
+        .score-text { font-size: 50px; font-weight: bold; text-shadow: 3px 3px 0 #000; margin-top: 20px; }
+        .title-text { font-size: 24px; text-shadow: 2px 2px 0 #000; color: #f4d03f; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="ui-layer">
+        <div class="title-text">AHNAF MANTAP BIRD</div>
+        <div id="scoreDisplay" class="score-text">0</div>
+    </div>
+
+    <canvas id="game"></canvas>
+
+<script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreDisplay = document.getElementById("scoreDisplay");
+
+    canvas.width = 320;
+    canvas.height = 480;
+
+    // --- Aset Gambar ---
+    const imgBird = new Image();
+    imgBird.src = 'https://i.ibb.co/Q9yv5Jk/flappy-bird-set.png'; // Sprite resmi
+
+    // --- State Game ---
+    let frames = 0;
+    let score = 0;
+    let gameState = "START"; // START, PLAYING, OVER
+
+    const bird = {
+        x: 50, y: 150, w: 34, h: 24,
+        gravity: 0.25, jump: 4.6, velocity: 0,
+        draw() {
+            let f = Math.floor((frames % 20) / 10) * 26; // Animasi kepak sayap
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            // Rotasi sedikit saat jatuh/lompat
+            let rotation = this.velocity * 0.1;
+            ctx.rotate(rotation);
+            ctx.drawImage(imgBird, 432, f, 34, 24, -17, -12, 34, 24);
+            ctx.restore();
+        },
+        update() {
+            if (gameState === "PLAYING") {
+                this.velocity += this.gravity;
+                this.y += this.velocity;
+                if (this.y + this.h/2 >= canvas.height) gameOver();
+            }
+        }
+    };
+
+    const pipes = {
+        position: [],
+        gap: 110,
+        width: 53,
+        update() {
+            if (gameState !== "PLAYING") return;
+            if (frames % 100 === 0) {
+                this.position.push({
+                    x: canvas.width,
+                    y: - (Math.random() * 200 + 150)
+                });
+            }
+            for (let i = 0; i < this.position.length; i++) {
+                let p = this.position[i];
+                p.x -= 2;
+
+                // Cek Tabrakan
+                if (bird.x + 12 > p.x && bird.x - 12 < p.x + this.width) {
+                    if (bird.y - 10 < p.y + 400 || bird.y + 10 > p.y + 400 + this.gap) {
+                        gameOver();
+                    }
+                }
+
+                // Skor
+                if (p.x + this.width === bird.x) {
+                    score++;
+                    scoreDisplay.innerText = score;
+                }
+
+                if (p.x + this.width <= 0) this.position.shift();
+            }
+        },
+        draw() {
+            for (let i = 0; i < this.position.length; i++) {
+                let p = this.position[i];
+                // Pipa Atas
+                ctx.drawImage(imgBird, 554, 0, 52, 400, p.x, p.y, this.width, 400);
+                // Pipa Bawah
+                ctx.drawImage(imgBird, 502, 0, 52, 400, p.x, p.y + 400 + this.gap, this.width, 400);
+            }
+        }
+    };
+
+    function gameOver() {
+        gameState = "OVER";
+    }
+
+    function reset() {
+        bird.y = 150; bird.velocity = 0;
+        pipes.position = [];
+        score = 0;
+        scoreDisplay.innerText = 0;
+        gameState = "PLAYING";
+    }
+
+    // Input Control
+    window.addEventListener("mousedown", () => {
+        if (gameState === "PLAYING") bird.velocity = -bird.jump;
+        else if (gameState === "START" || gameState === "OVER") reset();
+    });
+
+    function loop() {
+        // Background Biru Langit
+        ctx.fillStyle = "#70c5ce";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        pipes.draw();
+        pipes.update();
+        bird.draw();
+        bird.update();
+
+        if (gameState === "OVER") {
+            ctx.fillStyle = "rgba(0,0,0,0.5)";
+            ctx.fillRect(0,0,canvas.width, canvas.height);
+            ctx.fillStyle = "white";
+            ctx.font = "20px Arial";
+            ctx.fillText("MANTAP! SKOR: " + score, 70, 200);
+            ctx.fillText("KLIK UNTUK MAIN LAGI", 50, 250);
+        }
+
+        frames++;
+        requestAnimationFrame(loop);
+    }
+
+    imgBird.onload = () => loop();
+</script>
+</body>
+</html>
